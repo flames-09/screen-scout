@@ -294,7 +294,7 @@ describe('platform selection', () => {
     expect(platformKey('win32', 'x64')).toBe('win')
     expect(platformKey('darwin', 'arm64')).toBe('mac-arm64')
     expect(platformKey('darwin', 'x64')).toBe('mac-x64')
-    expect(platformKey('linux', 'x64')).toBe('win')
+    expect(platformKey('linux', 'x64')).toBe('linux')
   })
 
   it('prefers the platforms entry, falls back to top-level on win, null otherwise', () => {

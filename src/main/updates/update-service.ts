@@ -101,9 +101,13 @@ export function resolveInstallerUrl(baseUrl: string, url: string): string {
   return `${baseUrl.replace(/\/$/, '')}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
-/** Which manifest platform entry serves this build ('win' | 'mac-arm64' | 'mac-x64'). */
+/** Which manifest platform entry serves this build ('win' | 'mac-arm64' | 'mac-x64' | 'linux'). */
 export function platformKey(platform: string = process.platform, arch: string = process.arch): string {
   if (platform === 'darwin') return arch === 'arm64' ? 'mac-arm64' : 'mac-x64'
+  // Linux: x64 is the only published target ('linux'); other arches map to
+  // their own (future) keys so they degrade to "up to date" instead of ever
+  // receiving the wrong binary — the manifest is a plain map.
+  if (platform === 'linux') return arch === 'x64' ? 'linux' : `linux-${arch}`
   return 'win'
 }
 

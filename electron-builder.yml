@@ -44,5 +44,17 @@ mac:
     # Shown by the TCC prompt when Screen Recording permission is requested.
     NSScreenCaptureDescription: "Screen Scout captures a screen region only when you start a selection, so you can ask questions about what is on screen."
 
+# Linux: AppImage is the auto-update-capable target (feed platform 'linux');
+# deb covers apt-based distros and ChromeOS's Crostini container. Built on the
+# CI ubuntu runner (native tooling) — see .github/workflows/ci.yml.
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
+  icon: assets/icon-512.png
+  maintainer: Screen Scout <flamesrise09@gmail.com>
+  artifactName: Screen-Scout-${version}-linux-${arch}.${ext}
+
 electronDownload:
   cache: .electron-cache

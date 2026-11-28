@@ -8,7 +8,7 @@
  * manifest rows the relay serves at /updates/latest.json:
  *
  *   D1 table `update_manifest` — one row per platform
- *   ('win' | 'mac-arm64' | 'mac-x64').
+ *   ('win' | 'mac-arm64' | 'mac-x64' | 'linux').
  *
  * Usage (from the repo root):
  *
@@ -42,12 +42,14 @@ const version = pkg.version
 const DB_NAME = 'screen-scout-relay'
 const REPO = 'flames-09/screen-scout'
 
-const PLATFORMS = ['win', 'mac-arm64', 'mac-x64']
+const PLATFORMS = ['win', 'mac-arm64', 'mac-x64', 'linux']
 /** Dist filename per platform (electron-builder artifactName conventions). */
 const defaultFileName = (platform) =>
   platform === 'win'
     ? `Screen-Scout-${version}-setup.exe`
-    : `Screen-Scout-${version}-mac-${platform.replace('mac-', '')}.dmg`
+    : platform === 'linux'
+      ? `Screen-Scout-${version}-linux-x64.AppImage`
+      : `Screen-Scout-${version}-mac-${platform.replace('mac-', '')}.dmg`
 
 // ---- Argument parsing -------------------------------------------------------
 const argv = process.argv
@@ -173,7 +175,7 @@ const rows = []
 for (const entry of entries) {
   const { platform, filePath } = entry
   if (!existsSync(filePath)) {
-    console.error(`Missing ${filePath}. Build it first (npm run dist / CI mac artifact).`)
+    console.error(`Missing ${filePath}. Build it first (npm run dist / CI mac or linux artifact).`)
     process.exit(1)
   }
   const fileName = filePath.split(/[\\/]/).pop()

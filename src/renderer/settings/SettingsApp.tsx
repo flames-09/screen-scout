@@ -34,6 +34,9 @@ function RelayLink({ path, children }: { path: string; children: string }): JSX.
   )
 }
 
+/** Linux detection for the few platform-divergent bits of Settings UI. */
+const isLinux = navigator.platform.startsWith('Linux')
+
 /** Settings window: NVIDIA connection, model, shortcut, startup, privacy. */
 export function SettingsApp(): JSX.Element {
   const [settings, setSettings] = useState<PublicSettings | null>(null)
@@ -360,14 +363,19 @@ export function SettingsApp(): JSX.Element {
         return `Downloading update… ${phase.percent}%`
       case 'verified': {
         // Accuracy: install-on-quit is Windows-only and only while auto
-        // updates are on; mac installs via the DMG, disabled auto-updates
-        // install via the button.
+        // updates are on; mac/linux hand the verified file to the user
+        // (DMG drag / AppImage swap), disabled auto-updates install via
+        // the button.
         if (!(settings?.updatesEnabled ?? true)) {
           return `Version ${phase.version} downloaded and verified — choose Install update.`
         }
-        return navigator.platform.startsWith('Mac')
-          ? `Version ${phase.version} downloaded and verified — open the downloaded DMG to install.`
-          : `Version ${phase.version} downloaded and verified — it installs automatically when you quit.`
+        if (navigator.platform.startsWith('Mac')) {
+          return `Version ${phase.version} downloaded and verified — open the downloaded DMG to install.`
+        }
+        if (navigator.platform.startsWith('Linux')) {
+          return `Version ${phase.version} downloaded and verified — it's in your Downloads folder; swap in the new AppImage (or upgrade the deb) to apply it.`
+        }
+        return `Version ${phase.version} downloaded and verified — it installs automatically when you quit.`
       }
       case 'installing':
         return 'Installing… Screen Scout will restart.'
@@ -835,6 +843,10 @@ export function SettingsApp(): JSX.Element {
         </section>
 
         {/* ---------------------------------------------- Startup */}
+        {/* Linux: Electron's setLoginItemSettings is a stub there, so the
+            toggle would silently do nothing — hide it until an
+            xdg-autostart implementation lands. */}
+        {isLinux ? null : (
         <section className="settings-section">
           <h2 className="settings-heading">
             <Power size={13} strokeWidth={2} />
@@ -857,6 +869,7 @@ export function SettingsApp(): JSX.Element {
             </span>
           </label>
         </section>
+        )}
 
         {/* ---------------------------------------------- Appearance */}
         <section className="settings-section">

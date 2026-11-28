@@ -349,11 +349,13 @@ function bootstrap(): void {
   // --- Update feed ------------------------------------------------------------
   // Served by the relay under /updates (same host as hosted mode, same
   // runtime override for the E2E mock). An empty relay URL disables updates.
-  // The feed is per-platform ('win' | 'mac-arm64' | 'mac-x64'), so Windows
-  // and the macOS beta both check it; the client picks its own platform
-  // entry from the manifest.
+  // The feed is per-platform ('win' | 'mac-arm64' | 'mac-x64' | 'linux'), so
+  // every desktop build checks it; the client picks its own platform entry
+  // from the manifest.
   const updateFeedUrl = (): string =>
-    process.platform === 'win32' || process.platform === 'darwin' ? relayUrl() : ''
+    process.platform === 'win32' || process.platform === 'darwin' || process.platform === 'linux'
+      ? relayUrl()
+      : ''
   const updateStateSnapshot = (): { phase: UpdatePhase; appVersion: string; updatesAvailable: boolean } => ({
     phase: updateService.currentPhase(),
     appVersion: app.getVersion(),
@@ -370,9 +372,11 @@ function bootstrap(): void {
     baseUrl: updateFeedUrl,
     currentVersion: () => app.getVersion(),
     tempDir: () => app.getPath('temp'),
-    // Mac only: DMGs belong in ~/Downloads; Windows installs from temp so the
-    // silent NSIS flow never litters the user's Downloads folder.
-    ...(process.platform === 'darwin' ? { downloadsDir: () => app.getPath('downloads') } : {}),
+    // Mac + Linux: DMGs/AppImages belong in ~/Downloads; Windows installs
+    // from temp so the silent NSIS flow never litters the user's folder.
+    ...(process.platform === 'darwin' || process.platform === 'linux'
+      ? { downloadsDir: () => app.getPath('downloads') }
+      : {}),
     joinPath: (...parts) => path.join(...parts),
     fs: {
       createWriteStream: (p) => fs.createWriteStream(p),
@@ -1055,29 +1059,37 @@ function bootstrap(): void {
     if (phase.kind !== 'verified') {
       return { ok: false, message: 'No verified update is ready to install.' }
     }
-    if (process.platform === 'darwin') {
-      // Assisted mac update: unsigned apps cannot be replaced in place, so
-      // hand the verified DMG to the user for the standard drag-to-Apps step.
+    if (process.platform === 'darwin' || process.platform === 'linux') {
+      // Assisted mac/linux update: neither platform can be replaced in place
+      // by this process (unsigned macOS; AppImages/DEBs are user-managed), so
+      // hand the verified file to the user for the standard manual step.
       if (fs.existsSync(phase.filePath) === false) {
         return { ok: false, message: 'The downloaded installer is gone. Check for updates and download it again.' }
       }
-      const macOptions = {
+      const isMac = process.platform === 'darwin'
+      const unixOptions = {
         type: 'info' as const,
         title: 'Update downloaded',
         message: `Screen Scout ${phase.version} is ready to install`,
-        detail:
-          'The DMG is in your Downloads folder. Open it and drag Screen Scout into Applications to finish the update.',
+        detail: isMac
+          ? 'The DMG is in your Downloads folder. Open it and drag Screen Scout into Applications to finish the update.'
+          : 'The file is in your Downloads folder. Replace your Screen Scout AppImage with it (or upgrade the deb) to finish the update.',
         buttons: ['Show in Downloads', 'Later'],
         defaultId: 0,
         cancelId: 1,
         noLink: true
       }
-      const macParent = assistantWindow ?? settingsWindow ?? null
-      const macChoice = macParent
-        ? await dialog.showMessageBox(macParent, macOptions)
-        : await dialog.showMessageBox(macOptions)
-      if (macChoice.response === 0) shell.showItemInFolder(phase.filePath)
+      const unixParent = assistantWindow ?? settingsWindow ?? null
+      const unixChoice = unixParent
+        ? await dialog.showMessageBox(unixParent, unixOptions)
+        : await dialog.showMessageBox(unixOptions)
+      if (unixChoice.response === 0) shell.showItemInFolder(phase.filePath)
       return { ok: true }
+    }
+    if (process.platform !== 'win32') {
+      // Unreachable today (darwin/linux return above); guards future platforms
+      // from the NSIS-specific spawn below.
+      return { ok: false, message: 'Automatic install is not supported on this platform yet.' }
     }
     const options = {
       type: 'question' as const,

@@ -125,6 +125,46 @@ jobs:
             dist/Screen-Scout-*-mac-*.zip
           if-no-files-found: error
 
+  linux:
+    name: Linux — typecheck, unit, AppImage/deb
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # No Linux E2E (the journey suite drives Windows-specific flows); unit
+      # tests validate everything platform-neutral.
+      - name: Unit tests
+        run: npm test
+
+      - name: Build bundles
+        run: npm run build
+
+      - name: Package AppImage + deb
+        run: npm run dist:linux
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Screen-Scout-linux
+          path: |
+            dist/Screen-Scout-*-linux-*.AppImage
+            dist/Screen-Scout-*-linux-*.deb
+          if-no-files-found: error
+
   relay:
     name: Relay — typecheck + deploy dry-run
     runs-on: ubuntu-latest
