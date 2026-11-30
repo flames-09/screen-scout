@@ -216,7 +216,13 @@ async function exchangeCode(
     const endpoint = deps.exchangeUrl?.trim() ? deps.exchangeUrl.trim() : TOKEN_ENDPOINT
     const response = await deps.fetchImpl(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        // The relay broker requires this on its token-less POSTs (it forces a
+        // CORS preflight, so web pages cannot abuse the endpoint). Harmless
+        // when talking to Google directly.
+        'x-scout-client': 'app'
+      },
       body: new URLSearchParams({
         client_id: deps.clientId,
         code,
@@ -251,7 +257,10 @@ export async function refreshGoogleIdToken(
     const endpoint = refreshUrl?.trim() ? refreshUrl.trim() : TOKEN_ENDPOINT
     const response = await fetchImpl(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'x-scout-client': 'app'
+      },
       body: new URLSearchParams({
         client_id: clientId,
         refresh_token: refreshToken,

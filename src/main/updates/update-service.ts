@@ -101,6 +101,45 @@ export function resolveInstallerUrl(baseUrl: string, url: string): string {
   return `${baseUrl.replace(/\/$/, '')}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
+/**
+ * The ONLY hosts a manifest may point at: the feed's own host (relative URLs
+ * resolve there) and GitHub Releases (where upload-update.mjs publishes).
+ * Everything else is a compromised-manifest download target and is refused
+ * before a single byte is fetched.
+ */
+const INSTALLER_HOST_ALLOWLIST = new Set(['github.com', 'objects.githubusercontent.com'])
+
+export function isAllowedInstallerUrl(resolvedUrl: string, feedUrl: string): boolean {
+  let parsed: URL
+  let feed: URL
+  try {
+    parsed = new URL(resolvedUrl)
+    feed = new URL(feedUrl)
+  } catch {
+    return false
+  }
+  // The E2E mock and on-device feeds serve over loopback http; those are
+  // trusted by construction (they ARE the feed) and pinned to the exact
+  // host:port. Any non-loopback feed must be https.
+  if (feed.hostname === '127.0.0.1' || feed.hostname === 'localhost') {
+    return parsed.protocol === 'http:' && parsed.host === feed.host
+  }
+  if (parsed.protocol !== 'https:') return false
+  return parsed.hostname === feed.hostname || INSTALLER_HOST_ALLOWLIST.has(parsed.hostname)
+}
+
+/**
+ * Filename-only asset name. Backslashes and path segments are stripped by
+ * construction: the manifest's url field is attacker-controllable if the
+ * relay is ever compromised, and a download path like `x\..\..\evil.exe`
+ * would otherwise escape the downloads/temp directory.
+ */
+export function safeAssetName(url: string, version: string, fallbackExt: string): string {
+  const raw = url.split('?')[0].split(/[\\/]/).pop() ?? ''
+  if (/^[A-Za-z0-9._-]+$/.test(raw) && !raw.includes('..') && raw.length <= 128) return raw
+  return `Screen-Scout-${version}.${fallbackExt}`
+}
+
 /** Which manifest platform entry serves this build ('win' | 'mac-arm64' | 'mac-x64' | 'linux'). */
 export function platformKey(platform: string = process.platform, arch: string = process.arch): string {
   if (platform === 'darwin') return arch === 'arm64' ? 'mac-arm64' : 'mac-x64'
@@ -252,6 +291,9 @@ export class UpdateService {
       }
 
       const url = resolveInstallerUrl(base, entry.url)
+      if (!isAllowedInstallerUrl(url, base)) {
+        return this.fail('The update feed points at an unexpected host. Update cancelled.')
+      }
       const downloadController = new AbortController()
       const stall = setTimeout(() => downloadController.abort(), DOWNLOAD_STALL_MS)
       const resetStall = (): void => {
@@ -274,7 +316,7 @@ export class UpdateService {
       // Name the file after the published asset (setup.exe on Windows, the
       // arch dmg on macOS). Mac DMGs land in ~/Downloads so the user can
       // open them directly; Windows installs from temp.
-      const assetName = entry.url.split('?')[0].split('/').pop() || `Screen-Scout-${entry.version}`
+      const assetName = safeAssetName(entry.url, entry.version, this.deps.platformKey?.() === 'win' ? 'exe' : 'bin')
       const downloadDir = this.deps.downloadsDir?.() ?? this.deps.tempDir()
       target = this.deps.joinPath(downloadDir, assetName)
       stream = this.deps.fs.createWriteStream(target)
@@ -391,7 +433,15 @@ async function* iterateBody(response: NonNullable<Awaited<ReturnType<FetchLike>>
 }
 
 async function readBodyText(response: NonNullable<Awaited<ReturnType<FetchLike>>>): Promise<string> {
-  if (typeof response.text === 'function') return response.text()
+  // Prefer streaming when the body supports it: the cap then bounds memory
+  // DURING the read, not after a fully-buffered text() call. Real net.fetch
+  // responses expose an async-iterable body; test doubles often only
+  // implement text(), which stays capped after the fact.
+  if (!(response.body && typeof (response.body as AsyncIterable<Uint8Array>)[Symbol.asyncIterator] === 'function') && typeof response.text === 'function') {
+    const text = await response.text()
+    if (text.length > 64 * 1024) throw new Error('Manifest exceeded 64 KB.')
+    return text
+  }
   const chunks: Uint8Array[] = []
   let total = 0
   for await (const chunk of iterateBody(response)) {

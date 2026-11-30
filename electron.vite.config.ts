@@ -3,16 +3,17 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 
-/** Tightens the CSP in production builds (dev keeps ws:/localhost for Vite HMR). */
+/**
+ * Tightens the CSP in production builds (dev keeps ws://localhost for Vite
+ * HMR). Matches the dev CSP string in the renderer HTML files no matter how
+ * it evolves, so the transform can never silently stop applying.
+ */
 function tightenProdCsp(): Plugin {
   return {
     name: 'screen-scout:prod-csp',
     transformIndexHtml(html, ctx) {
       if (ctx.server) return html
-      return html.replace(
-        "connect-src 'self' ws: http://localhost:*",
-        "connect-src 'none'"
-      )
+      return html.replace(/connect-src[^;"]*/, "connect-src 'none'")
     }
   }
 }

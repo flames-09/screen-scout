@@ -4,11 +4,17 @@
 
 Please report security issues **privately** — do not open a public issue.
 
-> **[PLACEHOLDER — operator to complete: set up GitHub private vulnerability
-> reporting (repo → Settings → Security) and/or a security contact email.]**
+**Preferred:** GitHub private vulnerability reporting — open
+<https://github.com/flames-09/screen-scout/security/advisories/new>
+(Repo → Security → Report a vulnerability).
+
+**Alternative:** email <flamesrise09@gmail.com> with `[security]` in the
+subject. Please do not include working exploits in the first email; we will
+reply and coordinate.
 
 Include: what you found, how to reproduce it, and any impact you can
-demonstrate. Please give a reasonable timeframe before public disclosure.
+demonstrate. Please give a reasonable timeframe (90 days) before public
+disclosure.
 
 ## Scope
 

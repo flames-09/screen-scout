@@ -10,6 +10,7 @@ import {
   releaseGlobal,
   releaseQuestion,
   reserveAccountQuestion,
+  reserveExchangeFailure,
   reserveGlobal,
   reserveQuestion,
   slotBucket,
@@ -240,6 +241,36 @@ describe('google account quotas', () => {
       imagesPerDay: 200,
       chatsPerDay: 1
     })
+  })
+})
+
+describe('reserveExchangeFailure', () => {
+  it('counts failures per ip per day and refuses past the limit', async () => {
+    const store = new MemoryStore()
+    const ip = '203.0.113.9'
+    for (let i = 0; i < 3; i++) {
+      expect(await reserveExchangeFailure(store, ip, 3)).toBe(true)
+    }
+    expect(await reserveExchangeFailure(store, ip, 3)).toBe(false)
+  })
+
+  it('buckets per ip and per day', async () => {
+    const store = new MemoryStore()
+    const now = Date.now()
+    expect(await reserveExchangeFailure(store, '198.51.100.1', 1, now)).toBe(true)
+    expect(await reserveExchangeFailure(store, '198.51.100.1', 1, now)).toBe(false)
+    expect(await reserveExchangeFailure(store, '198.51.100.2', 1, now)).toBe(true)
+    // A different day is a different bucket.
+    expect(await reserveExchangeFailure(store, '198.51.100.1', 1, now + 26 * 60 * 60 * 1000)).toBe(true)
+  })
+
+  it('uses the gxf key namespace (independent of registration slots)', async () => {
+    const store = new MemoryStore()
+    const ip = '198.51.100.7'
+    await reserveExchangeFailure(store, ip, 5)
+    // A fresh registration reservation is unaffected by the exchange pool.
+    const reg = await store.incrementIfBelow(`reg:${ip}:2026-01-01`, 20)
+    expect(reg).toBe(1)
   })
 })
 

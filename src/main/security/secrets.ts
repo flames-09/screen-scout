@@ -64,7 +64,12 @@ export class SecretStore {
       return { ok: true, secure: false, message: fallbackMessage }
     }
     try {
-      fs.writeFileSync(file, safeStorage.encryptString(value))
+      // Owner-only mode: the blob is safeStorage-encrypted, but 0600 keeps
+      // other local users from even reading the ciphertext. mode only applies
+      // at creation, so chmod explicitly to fix up files written by older
+      // versions with default permissions.
+      fs.writeFileSync(file, safeStorage.encryptString(value), { mode: 0o600 })
+      fs.chmodSync(file, 0o600)
       return { ok: true, secure: true }
     } catch {
       return { ok: true, secure: false, message: 'The value could not be written to secure storage; it is kept for this session only.' }
@@ -93,7 +98,8 @@ export class SecretStore {
       }
     }
     try {
-      fs.writeFileSync(this.keyFilePath(), safeStorage.encryptString(trimmed))
+      fs.writeFileSync(this.keyFilePath(), safeStorage.encryptString(trimmed), { mode: 0o600 })
+      fs.chmodSync(this.keyFilePath(), 0o600)
       this.sessionKey = null
       return { ok: true, secure: true }
     } catch {

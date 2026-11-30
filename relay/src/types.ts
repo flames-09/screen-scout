@@ -56,6 +56,8 @@ export interface Env {
   GLOBAL_NVIDIA_PER_DAY?: string
   MAX_BODY_BYTES: string
   REGISTRATIONS_PER_IP_PER_DAY: string
+  /** Per-IP/day cap on FAILED Google exchanges/refreshes (default 200; bounds garbage egress to Google). */
+  GOOGLE_EXCHANGE_FAILURES_PER_IP_PER_DAY?: string
   /** Per-IP/day cap on account deletions (default 3; stops quota-reset farming). */
   DELETES_PER_IP_PER_DAY?: string
   /** Google Sign-In OAuth client id (public). Empty = /auth/google disabled. */

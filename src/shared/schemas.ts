@@ -131,7 +131,21 @@ export const IMPORT_MAX_IMAGE_BYTES = 32 * 1024 * 1024
  */
 const updateManifestEntrySchema = z.object({
   version: z.string().trim().regex(/^v?\d+\.\d+\.\d+$/),
-  url: z.string().trim().min(1).max(2048),
+  // Manifest URLs are attacker-controllable if the relay is ever
+  // compromised: allow only feed-relative paths (no traversal segments) or
+  // absolute GitHub Releases URLs. resolveInstallerUrl + safeAssetName
+  // enforce the same rule at download time.
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2048)
+    .refine(
+      (v) =>
+        /^\/[A-Za-z0-9._\-/?=&%]+$/.test(v) ||
+        /^https:\/\/(github\.com|objects\.githubusercontent\.com)\/[A-Za-z0-9._\-/?=&%]+$/.test(v),
+      { message: 'Update URL must be a feed-relative path or a GitHub Releases URL.' }
+    ),
   sha256: z.string().trim().regex(/^[a-fA-F0-9]{64}$/),
   sizeBytes: z.number().int().positive().max(600 * 1024 * 1024).optional(),
   notes: z.string().trim().max(2000).optional(),

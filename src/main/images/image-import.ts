@@ -32,10 +32,25 @@ export function importImageBytes(raw: unknown, maxEncodedBytes: number): ImageIm
 }
 
 /** Reads an image straight from the system clipboard (covers bitmap-only pastes). */
-export function importClipboardImage(maxEncodedBytes: number): ImageImportResult {
+export async function importClipboardImage(maxEncodedBytes: number): Promise<ImageImportResult> {
+  // Electron 45 removed the sync readImage API; the async clipboard exposes
+  // images as ClipboardItem blobs keyed by MIME type (bitmaps surface as
+  // image/png). Decode back into a NativeImage so the shared re-encode path
+  // is unchanged.
   let img: Electron.NativeImage
   try {
-    img = clipboard.readImage()
+    const items = await clipboard.read()
+    const item = items.find((entry) => entry.types.some((t) => t === 'image/png' || t === 'image/jpeg'))
+    if (!item) {
+      return { ok: false, message: 'No image found on the clipboard.' }
+    }
+    const mime = item.types.includes('image/png') ? 'image/png' : 'image/jpeg'
+    const blob = await item.getType(mime)
+    if (!(blob instanceof Blob)) {
+      return { ok: false, message: "Couldn't read the clipboard image." }
+    }
+    const bytes = Buffer.from(await blob.arrayBuffer())
+    img = nativeImage.createFromBuffer(bytes)
   } catch {
     return { ok: false, message: "Couldn't read the clipboard image." }
   }

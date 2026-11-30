@@ -252,7 +252,7 @@ export class HostedClient {
       '/v1/auth/google',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-scout-client': 'app' },
         body: JSON.stringify({ idToken, appVersion: this.deps.appVersion() })
       },
       signal
@@ -293,7 +293,7 @@ export class HostedClient {
       '/v1/register',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-scout-client': 'app' },
         body: JSON.stringify({
           deviceId,
           appVersion: this.deps.appVersion(),
@@ -329,7 +329,7 @@ export class HostedClient {
 
   /** Headers for a chat request: device token refreshed if necessary. */
   async chatHeaders(force = false, signal?: AbortSignal): Promise<Record<string, string>> {
-    return { 'x-device-token': await this.ensureToken(force, signal) }
+    return { 'x-device-token': await this.ensureToken(force, signal), 'x-scout-client': 'app' }
   }
 
   /** Free-tier usage for the Settings meter. Never throws. */
@@ -341,7 +341,7 @@ export class HostedClient {
         '/v1/quota',
         {
           method: 'GET',
-          headers: { 'x-device-token': token }
+          headers: { 'x-device-token': token, 'x-scout-client': 'app' }
         },
         signal
       )
@@ -400,7 +400,7 @@ export class HostedClient {
     const attempt = async (token: string): Promise<Response> =>
       await this.request(
         '/v1/account/delete',
-        { method: 'POST', headers: { 'x-device-token': token } },
+        { method: 'POST', headers: { 'x-device-token': token, 'x-scout-client': 'app' } },
         signal
       )
     let response = await attempt(await this.ensureToken(false, signal))

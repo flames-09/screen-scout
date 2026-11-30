@@ -41,6 +41,7 @@ import {
   reserveAccountQuestion,
   reserveGlobal,
   reserveQuestion,
+  reserveExchangeFailure,
   reserveRegistration,
   type AccountQuestionKind,
   type AccountQuotaSnapshot,
@@ -176,8 +177,12 @@ function sseAccountHeaders(provider: 'groq' | 'cf' | 'nvidia', snapshot: Account
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+  // Bounded read: these handlers only need idToken/appVersion/deviceId, so an
+  // oversized anonymous body must never buffer into the isolate (memory DoS).
   try {
-    const parsed = (await request.json()) as unknown
+    const raw = await readLimited(request, 8192)
+    if (raw === null) return null
+    const parsed = JSON.parse(raw) as unknown
     return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : null
   } catch {
     return null
@@ -192,6 +197,18 @@ function clientIp(request: Request): string {
   )
 }
 
+/**
+ * The token-less POST endpoints accept form/JSON "simple requests" that a
+ * browser can fire cross-origin WITHOUT a preflight. Requiring a custom
+ * header forces an OPTIONS preflight, which web pages cannot satisfy — this
+ * stops a malicious site from burning victim networks' per-IP pools with
+ * side-effect requests. The desktop app sends this header on every call.
+ */
+export function requireAppClient(request: Request): Response | null {
+  if (request.headers.get('x-scout-client') === 'app') return null
+  return apiError(400, 'bad-request', 'This endpoint is for the Screen Scout app.')
+}
+
 async function handleRegister(request: Request, env: Env): Promise<Response> {
   if (!env.TOKEN_SIGNING_SECRET) {
     return apiError(500, 'misconfigured', 'The relay is missing its signing secret.')
@@ -199,6 +216,8 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
   if (env.HOSTED_ENABLED === 'false') {
     return apiError(503, 'hosted-disabled', 'The free hosted service is paused for maintenance.')
   }
+  const notApp = requireAppClient(request)
+  if (notApp) return notApp
   const body = await readJson(request)
   const deviceId = body?.deviceId
   const appVersion = typeof body?.appVersion === 'string' ? body.appVersion : 'unknown'
@@ -265,6 +284,8 @@ async function handleGoogleAuth(request: Request, env: Env): Promise<Response> {
   // Parse the body BEFORE the service gate: the version claim needed to
   // evaluate MIN_APP_VERSION correctly rides in it ('unknown' would 426
   // every client once a real minimum is set).
+  const notApp = requireAppClient(request)
+  if (notApp) return notApp
   const body = await readJson(request)
   const idToken = typeof body?.idToken === 'string' ? body.idToken : ''
   const appVersion = typeof body?.appVersion === 'string' ? body.appVersion.slice(0, 40) : 'unknown'
@@ -327,6 +348,8 @@ async function handleGoogleExchange(request: Request, env: Env): Promise<Respons
   if (!googleBrokerConfigured(env)) {
     return apiError(503, 'google-exchange-not-configured', 'Google sign-in is not enabled on this relay yet.')
   }
+  const notApp = requireAppClient(request)
+  if (notApp) return notApp
   let raw: string | null
   try {
     raw = await readLimited(request, 8192)
@@ -354,9 +377,20 @@ async function handleGoogleExchange(request: Request, env: Env): Promise<Respons
 
   const outcome = await googleExchangeCode(env, code, verifier, redirectUri)
   if (!outcome.ok) {
-    return outcome.kind === 'upstream'
-      ? apiError(503, 'google-upstream', 'Google sign-in is temporarily unavailable. Try again shortly.')
-      : apiError(401, 'google-code-invalid', 'Google did not accept the sign-in. Start again and try once more.')
+    if (outcome.kind === 'upstream') {
+      return apiError(503, 'google-upstream', 'Google sign-in is temporarily unavailable. Try again shortly.')
+    }
+    // Failed exchanges draw from their own LOOSE per-IP pool (successes never
+    // touch it): this bounds the unauthenticated egress channel to Google
+    // without burning the shared registration pool on expired codes.
+    const store = new D1QuotaStore(env.DB)
+    const failureLimit = Math.max(1, Number(env.GOOGLE_EXCHANGE_FAILURES_PER_IP_PER_DAY) || 200)
+    if (!(await reserveExchangeFailure(store, clientIp(request), failureLimit))) {
+      return apiError(429, 'rate-limit', 'Too many failed sign-in attempts from this network today.', {
+        retryAfterSec: 3600
+      })
+    }
+    return apiError(401, 'google-code-invalid', 'Google did not accept the sign-in. Start again and try once more.')
   }
 
   // Same per-IP pool as registrations: a sign-in creates account state
@@ -390,6 +424,8 @@ async function handleGoogleRefresh(request: Request, env: Env): Promise<Response
   if (!googleBrokerConfigured(env)) {
     return apiError(503, 'google-exchange-not-configured', 'Google sign-in is not enabled on this relay yet.')
   }
+  const notApp = requireAppClient(request)
+  if (notApp) return notApp
   let raw: string | null
   try {
     raw = await readLimited(request, 8192)
@@ -411,8 +447,8 @@ async function handleGoogleRefresh(request: Request, env: Env): Promise<Response
       return apiError(503, 'google-upstream', 'Google sign-in is temporarily unavailable. Try again shortly.')
     }
     const store = new D1QuotaStore(env.DB)
-    const registrationLimit = Math.max(1, Number(env.REGISTRATIONS_PER_IP_PER_DAY) || 5)
-    if (!(await reserveRegistration(store, clientIp(request), registrationLimit))) {
+    const failureLimit = Math.max(1, Number(env.GOOGLE_EXCHANGE_FAILURES_PER_IP_PER_DAY) || 200)
+    if (!(await reserveExchangeFailure(store, clientIp(request), failureLimit))) {
       return apiError(429, 'rate-limit', 'Too many failed refreshes from this network today.', {
         retryAfterSec: 3600
       })
@@ -669,20 +705,22 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   // Workers AI); when both budgets are gone the service is effectively at
   // capacity, even if the text-only provider still has room.
   const noImageCapacity = wantsImage && cfBudgetExhausted && (!env.NVIDIA_API_KEY || nvidiaBudgetExhausted)
+  // Provider error text goes to private Worker logs only — never to clients
+  // (it leaks upstream model ids and provider-side request details).
+  console.warn('upstream failure detail:', failureDetail)
   if ((groqBudgetExhausted && cfBudgetExhausted) || noImageCapacity) {
     const retryAfterSec = Math.max(60, Math.ceil((local.snapshot.dayResetAt - now) / 1000))
     return apiError(
       503,
       'capacity-exhausted',
       'The free service is at capacity for today. It resets at midnight UTC — or switch to your own API key in Settings.',
-      { retryAfterSec, ...quotaExtra(local), detail: failureDetail }
+      { retryAfterSec, ...quotaExtra(local) }
     )
   }
 
   return apiError(502, 'upstream-failed', 'The model provider did not answer. Try again in a moment.', {
     retryAfterSec: 20,
-    ...quotaExtra(local),
-    detail: failureDetail
+    ...quotaExtra(local)
   })
 }
 

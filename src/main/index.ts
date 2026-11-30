@@ -751,7 +751,7 @@ function bootstrap(): void {
 
   ipcMain.handle('settings:get', () => publicSettings())
 
-  ipcMain.handle('settings:save', (_event, payload) => {
+  ipcMain.handle('settings:save', async (_event, payload) => {
     let patch: ReturnType<typeof assertSettingsPatch>
     try {
       patch = assertSettingsPatch(payload)
@@ -769,6 +769,11 @@ function bootstrap(): void {
     delete (patch as Partial<AppSettings>).authEmail
     delete (patch as Partial<AppSettings>).nudgeDismissed
     const before = settingsStore.load()
+    // A changed baseUrl must be confirmed by a human before anything can send
+    // the key there (shared with connection:test above).
+    if (patch.baseUrl !== undefined) {
+      await requireEndpointChangeConfirmation(patch.baseUrl, _event.sender)
+    }
     const next = settingsStore.update(patch)
 
     if (patch.launchOnStartup !== undefined && patch.launchOnStartup !== before.launchOnStartup && app.isPackaged) {
@@ -812,9 +817,41 @@ function bootstrap(): void {
     return { ok: true }
   })
 
-  ipcMain.handle('connection:test', (_event, payload) => {
+  // The BYOK endpoint is the one renderer-writable field that makes the main
+  // process attach the user's API key to a request against it. The renderer
+  // is untrusted, so ANY renderer-driven endpoint change — saving settings or
+  // testing a connection against a new URL — needs a human confirmation from
+  // the settings window before the key can reach that host.
+  const requireEndpointChangeConfirmation = async (
+    baseUrl: string,
+    sender: Electron.WebContents
+  ): Promise<void> => {
+    const trimmed = baseUrl.trim()
+    if (trimmed === '' || trimmed === settingsStore.load().baseUrl) return
+    const senderOk = BrowserWindow.fromWebContents(sender) === settingsWindow
+    const parent = settingsWindow ?? assistantWindow
+    if (!parent) {
+      throw invalid('Endpoint change', new Error('no window to confirm in'))
+    }
+    const { response } = await dialog.showMessageBox(parent, {
+      type: 'warning',
+      buttons: ['Keep new endpoint', 'Cancel change'],
+      defaultId: 1,
+      cancelId: 1,
+      message: 'Change the custom endpoint?',
+      detail: `Requests will go to ${trimmed} and your API key will be sent there. Only confirm if you made this change on purpose.`
+    })
+    if (response !== 0 || !senderOk) {
+      throw invalid('Endpoint change', new Error('cancelled'))
+    }
+  }
+
+  ipcMain.handle('connection:test', async (event, payload) => {
     const parsed = testConnectionSchema.safeParse(payload ?? {})
     if (!parsed.success) throw invalid('Invalid test request', formatZodError(parsed.error))
+    if (parsed.data.baseUrl) {
+      await requireEndpointChangeConfirmation(parsed.data.baseUrl, event.sender)
+    }
     return chatService.testConnection(parsed.data)
   })
 
@@ -926,7 +963,7 @@ function bootstrap(): void {
     return importImageBytes(payload, settingsStore.load().maxImageBytes)
   })
 
-  ipcMain.handle('images:from-clipboard', (event): ImageImportResult => {
+  ipcMain.handle('images:from-clipboard', async (event): Promise<ImageImportResult> => {
     if (BrowserWindow.fromWebContents(event.sender) !== assistantWindow) {
       return { ok: false, message: 'Images can only be attached from the assistant window.' }
     }
@@ -1042,7 +1079,7 @@ function bootstrap(): void {
         rssMB: Math.round(process.memoryUsage().rss / 1024 / 1024),
         generatedAt: new Date().toISOString()
       }
-      clipboard.writeText(JSON.stringify(diagnostics, null, 2))
+      clipboard.writeText(JSON.stringify(diagnostics, null, 2)).catch(() => {})
       return { ok: true }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : 'Could not build diagnostics.' }

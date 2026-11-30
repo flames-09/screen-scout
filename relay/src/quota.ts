@@ -262,6 +262,24 @@ export async function reserveRegistration(
   return count !== null
 }
 
+/**
+ * Loose per-IP pool for FAILED Google code exchanges. Successful exchanges
+ * reserve nothing here (the shared reg pool covers farming); this pool only
+ * bounds the unauthenticated garbage-egress channel to Google's token
+ * endpoint (brute-force attempts, flooding) without penalizing users whose
+ * codes simply expired on the consent screen.
+ */
+export async function reserveExchangeFailure(
+  store: QuotaStore,
+  ip: string,
+  limit: number,
+  now = Date.now()
+): Promise<boolean> {
+  const key = `gxf:${ip}:${dayBucket(now)}`
+  const count = await store.incrementIfBelow(key, limit, now + 2 * 24 * HOUR_MS)
+  return count !== null
+}
+
 /** Per-IP deletion throttle (stops quota-reset farming via the delete endpoint). */
 export async function reserveDeletion(
   store: QuotaStore,

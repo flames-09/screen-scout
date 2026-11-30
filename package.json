@@ -1,7 +1,7 @@
 {
   "name": "screen-scout",
   "productName": "Screen Scout",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "description": "A lightweight desktop AI assistant. Press Shift+R, select any region of your screen, and ask a vision-capable AI model about it — via the free hosted tier or your own NVIDIA key.",
   "main": "out/main/index.js",
   "private": true,
@@ -29,17 +29,17 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^38.2.0",
-    "electron-builder": "^25.1.8",
-    "electron-vite": "^3.1.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^4.0.1",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^9.0.1",
     "remark-gfm": "^4.0.0",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11",
-    "vitest": "^2.1.8",
-    "zod": "^3.23.8"
+    "vite": "^7.1.11",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, nativeImage, screen } from 'electron'
+import { app, BrowserWindow, ClipboardItem, clipboard, screen } from 'electron'
 import type { SecretStore } from './security/secrets'
 import type { ShortcutManager } from './shortcuts'
 import type { E2eRelayHandle } from './e2e-relay'
@@ -437,8 +437,12 @@ export function runE2eTest(hooks: E2eHooks, surveillance: E2eSurveillance): void
       // preserve clipboard images, so only prior TEXT is restored below —
       // any image on the user's clipboard is lost to this test run.
       const clipboardPng = await assistant.webContents.executeJavaScript(CANVAS_PNG_JS(64, 48, '#22aa66'))
-      const previousClipboardText = clipboard.readText()
-      clipboard.writeImage(nativeImage.createFromDataURL(clipboardPng))
+      const previousClipboardText = await clipboard.readText()
+      // Electron 45 removed writeImage; seed the clipboard with an image
+      // ClipboardItem built from the data URL's base64 payload.
+      const b64 = clipboardPng.slice(clipboardPng.indexOf(',') + 1)
+      const pngBlob = new Blob([Buffer.from(b64, 'base64')], { type: 'image/png' })
+      await clipboard.write([new ClipboardItem({ 'image/png': pngBlob })])
       try {
         await assistant.webContents.executeJavaScript(PASTE_EMPTY_JS)
         record(
@@ -456,7 +460,7 @@ export function runE2eTest(hooks: E2eHooks, surveillance: E2eSurveillance): void
       } finally {
         // Best-effort: restore whatever text was on the clipboard (images can
         // only be overwritten, not preserved).
-        clipboard.writeText(previousClipboardText)
+        await clipboard.writeText(previousClipboardText)
       }
 
       const dropPng = await assistant.webContents.executeJavaScript(CANVAS_PNG_JS(50, 38, '#cc3366'))
@@ -1079,10 +1083,10 @@ const drag2 = await assistant.webContents.executeJavaScript(REDACT_DRAG_JS(0.55,
           (await assistant.webContents.executeJavaScript(clickJs('[aria-label="Copy response"]'))) === true &&
             (await waitUntil(
               'clipboard holds answer',
-              async () => clipboard.readText().includes('The answer is 42.'),
+              async () => (await clipboard.readText()).includes('The answer is 42.'),
               4000
             )),
-          clipboard.readText().slice(0, 120)
+          (await clipboard.readText()).slice(0, 120)
         )
 
         // Answer style: the default Brief instruction rides in the system

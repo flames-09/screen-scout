@@ -141,3 +141,23 @@ describe('google account tokens', () => {
     expect(await verifyGoogleIdToken(makeFetch(okBody({})), 'short', clientId)).toBeNull()
   })
 })
+
+describe('requireAppClient', () => {
+  const makeRequest = (headers: Record<string, string>): Request =>
+    new Request('https://relay.test/v1/register', { method: 'POST', headers })
+
+  it('accepts app-identifying requests and rejects the rest', async () => {
+    const { requireAppClient } = await import('../relay/src/index')
+    expect(requireAppClient(makeRequest({ 'x-scout-client': 'app' }))).toBeNull()
+    const missing = requireAppClient(makeRequest({}))
+    expect(missing?.status).toBe(400)
+    const wrong = requireAppClient(makeRequest({ 'x-scout-client': 'browser' }))
+    expect(wrong?.status).toBe(400)
+  })
+
+  it('rejects header-less simple requests (the browser abuse vector)', async () => {
+    const { requireAppClient } = await import('../relay/src/index')
+    const bare = requireAppClient(new Request('https://relay.test/v1/register', { method: 'POST' }))
+    expect(bare?.status).toBe(400)
+  })
+})

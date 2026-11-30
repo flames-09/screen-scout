@@ -65,6 +65,7 @@ describe('HostedClient', () => {
     expect(url).toBe('https://relay.test/v1/register')
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('omit')
+    expect((init.headers as Record<string, string>)['x-scout-client']).toBe('app')
   })
 
   it('uses a stored, unexpired token without registering', async () => {

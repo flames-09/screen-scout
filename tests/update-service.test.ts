@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   compareVersions,
+  isAllowedInstallerUrl,
   needsUpdate,
   platformKey,
   resolveInstallerUrl,
+  safeAssetName,
   selectPlatformManifest,
   UpdateService,
   type UpdateDeps,
@@ -135,6 +137,66 @@ describe('installer URL resolution', () => {
     expect(resolveInstallerUrl('https://relay.test', '/updates/x.exe')).toBe('https://relay.test/updates/x.exe')
     expect(resolveInstallerUrl('https://relay.test/', 'updates/x.exe')).toBe('https://relay.test/updates/x.exe')
     expect(resolveInstallerUrl('https://relay.test', 'https://cdn.test/x.exe')).toBe('https://cdn.test/x.exe')
+  })
+})
+
+describe('isAllowedInstallerUrl', () => {
+  it('allows the feed host itself and the GitHub release hosts over https', () => {
+    expect(isAllowedInstallerUrl('https://relay.test/updates/x.exe', 'https://relay.test/updates/latest.json')).toBe(true)
+    expect(
+      isAllowedInstallerUrl(
+        'https://github.com/flames-09/screen-scout/releases/download/v9/x.exe',
+        'https://relay.test/updates/latest.json'
+      )
+    ).toBe(true)
+    expect(
+      isAllowedInstallerUrl(
+        'https://objects.githubusercontent.com/x.exe',
+        'https://relay.test/updates/latest.json'
+      )
+    ).toBe(true)
+  })
+
+  it('rejects non-https, foreign hosts, and loopback escapes from a production feed', () => {
+    expect(isAllowedInstallerUrl('http://relay.test/updates/x.exe', 'https://relay.test/updates/latest.json')).toBe(false)
+    expect(isAllowedInstallerUrl('https://evil.test/x.exe', 'https://relay.test/updates/latest.json')).toBe(false)
+    expect(isAllowedInstallerUrl('http://127.0.0.1:9/x.exe', 'https://relay.test/updates/latest.json')).toBe(false)
+    // Userinfo and subdomain tricks must not smuggle an allowlisted host.
+    expect(isAllowedInstallerUrl('https://github.com@evil.test/x.exe', 'https://relay.test/updates/latest.json')).toBe(false)
+    expect(isAllowedInstallerUrl('https://evil.test/github.com/x.exe', 'https://relay.test/updates/latest.json')).toBe(false)
+  })
+
+  it('pins loopback feeds to their exact host:port and plain http', () => {
+    expect(isAllowedInstallerUrl('http://127.0.0.1:4545/updates/x.exe', 'http://127.0.0.1:4545/updates/latest.json')).toBe(true)
+    expect(isAllowedInstallerUrl('http://127.0.0.1:9999/updates/x.exe', 'http://127.0.0.1:4545/updates/latest.json')).toBe(false)
+    expect(isAllowedInstallerUrl('https://127.0.0.1:4545/updates/x.exe', 'http://127.0.0.1:4545/updates/latest.json')).toBe(false)
+    expect(isAllowedInstallerUrl('http://localhost:4545/x.exe', 'http://127.0.0.1:4545/latest.json')).toBe(false)
+    expect(isAllowedInstallerUrl('https://relay.test/x.exe', 'http://127.0.0.1:4545/latest.json')).toBe(false)
+  })
+
+  it('returns false for unparseable input', () => {
+    expect(isAllowedInstallerUrl('not a url', 'https://relay.test')).toBe(false)
+    expect(isAllowedInstallerUrl('https://relay.test/x.exe', 'also not a url')).toBe(false)
+  })
+})
+
+describe('safeAssetName', () => {
+  it('keeps clean file names from the last path segment', () => {
+    expect(safeAssetName('https://github.com/o/r/releases/download/v1/Screen-Scout-1-setup.exe', '0.2.0', 'exe')).toBe(
+      'Screen-Scout-1-setup.exe'
+    )
+    expect(safeAssetName('/updates/Screen-Scout-0.2.0-setup.exe?token=x', '0.2.0', 'exe')).toBe(
+      'Screen-Scout-0.2.0-setup.exe'
+    )
+  })
+
+  it('falls back when the name contains traversal, separators, or bad characters', () => {
+    expect(safeAssetName('https://x/..%2F..%2Fwin.ini', '0.2.0', 'exe')).toBe('Screen-Scout-0.2.0.exe')
+    expect(safeAssetName('https://x/a\\b\\c.exe', '0.2.0', 'exe')).toBe('c.exe')
+    expect(safeAssetName('https://x/payload<script>.exe', '0.2.0', 'exe')).toBe('Screen-Scout-0.2.0.exe')
+    expect(safeAssetName('https://x/' + 'a'.repeat(200) + '.exe', '0.2.0', 'exe')).toBe('Screen-Scout-0.2.0.exe')
+    expect(safeAssetName('', '0.2.0', 'exe')).toBe('Screen-Scout-0.2.0.exe')
+    expect(safeAssetName('https://x/tool', '0.2.0', 'bin')).toBe('tool')
   })
 })
 

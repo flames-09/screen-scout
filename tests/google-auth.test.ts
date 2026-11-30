@@ -149,6 +149,7 @@ describe('broker endpoint overrides', () => {
       seen.push(url)
       const body = new URLSearchParams(init.body)
       expect(body.get('grant_type')).toBe('authorization_code')
+      expect(init.headers['x-scout-client']).toBe('app')
       return {
         ok: true,
         status: 200,
@@ -187,6 +188,7 @@ describe('broker endpoint overrides', () => {
       seen.push(url)
       const body = new URLSearchParams(init.body)
       expect(body.get('grant_type')).toBe('refresh_token')
+      expect(init.headers['x-scout-client']).toBe('app')
       return { ok: true, status: 200, json: async () => ({ id_token: makeIdToken({ sub: 'sub-1' }) }) }
     }
     const result = await refreshGoogleIdToken(
