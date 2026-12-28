@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Scout — Ask AI about anything on your screen</title>
+<meta name="description" content="Select any region of your screen and ask an AI about it. Free hosted tier, no API key needed. Windows, macOS, and Linux.">
+<style>
+  :root {
+    --bg: #0d0d12;
+    --panel: rgba(255, 255, 255, 0.05);
+    --border: rgba(255, 255, 255, 0.12);
+    --text: #e8e8ee;
+    --muted: #9a9aa8;
+    --accent: #7c9cff;
+    --accent-2: #9d7cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 20% -10%, rgba(124, 156, 255, 0.14), transparent 60%),
+      radial-gradient(1000px 500px at 85% 0%, rgba(157, 124, 255, 0.12), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 28px 0; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 1.05rem; letter-spacing: 0.2px; }
+  .brand svg { display: block; }
+  header a.gh { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
+  header a.gh:hover { color: var(--text); }
+  .hero { text-align: center; padding: 40px 0 10px; }
+  .hero h1 {
+    font-size: clamp(1.9rem, 5vw, 3.1rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .hero h1 .grad {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero p.sub { color: var(--muted); font-size: 1.12rem; margin: 18px auto 0; max-width: 620px; line-height: 1.55; }
+  .dl { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 30px 0 8px; }
+  .dl a {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 13px 22px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--border);
+    color: var(--text); text-decoration: none; font-weight: 600; font-size: 0.98rem;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .dl a:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .dl a.primary { background: linear-gradient(90deg, rgba(124,156,255,0.22), rgba(157,124,255,0.22)); border-color: rgba(124,156,255,0.45); }
+  .note { color: var(--muted); font-size: 0.88rem; text-align: center; margin-top: 6px; }
+  .showcase {
+    margin: 42px 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    background: #101016;
+  }
+  .showcase video { display: block; width: 100%; height: auto; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 46px 0 10px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px 22px;
+  }
+  .card h3 { font-size: 1.02rem; margin-bottom: 8px; font-weight: 650; }
+  .card p { color: var(--muted); font-size: 0.94rem; line-height: 1.55; }
+  .privacy { text-align: center; padding: 34px 0 8px; }
+  .privacy h2 { font-size: 1.45rem; font-weight: 650; }
+  .privacy p { color: var(--muted); max-width: 640px; margin: 12px auto 0; line-height: 1.6; font-size: 0.98rem; }
+  footer { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 40px 0 30px; }
+  footer a { color: var(--muted); }
+  footer a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="6" stroke="url(#g)" stroke-width="2"/>
+        <circle cx="12" cy="12" r="4.5" stroke="#7c9cff" stroke-width="2"/>
+        <defs><linearGradient id="g" x1="2" y1="2" x2="22" y2="22"><stop stop-color="#7c9cff"/><stop offset="1" stop-color="#9d7cff"/></linearGradient></defs>
+      </svg>
+      Screen Scout
+    </div>
+    <a class="gh" href="https://github.com/flames-09/screen-scout">GitHub ↗</a>
+  </header>
+
+  <section class="hero">
+    <h1>Select anything on your screen.<br><span class="grad">Ask AI about it.</span></h1>
+    <p class="sub">A floating assistant that lives in your tray. Draw a box around anything — an error, a chart, a dialog in another language — and get an instant answer. Free hosted tier, no API key needed.</p>
+    <div class="dl">
+      <a class="primary" href="https://github.com/flames-09/screen-scout/releases/latest" title="Windows installer">⬇ Windows</a>
+      <a href="https://github.com/flames-09/screen-scout/releases/latest" title="macOS disk images">⬇ macOS</a>
+      <a href="https://github.com/flames-09/screen-scout/releases/latest" title="Linux AppImage">⬇ Linux</a>
+    </div>
+    <p class="note">Free · No sign-up required · Your API key never leaves your machine</p>
+  </section>
+
+  <div class="showcase">
+    <video src="screen-scout-showcase.mp4" autoplay muted loop playsinline></video>
+  </div>
+
+  <section class="features">
+    <div class="card">
+      <h3>🔍 Crop → ask → answer</h3>
+      <p>One shortcut drops a selection lens over your screen. Draw a box, type a question, get a streaming answer — with the exact pixels you asked about attached.</p>
+    </div>
+    <div class="card">
+      <h3>🆓 Free hosted tier</h3>
+      <p>Works out of the box: a few free questions every day on our hosted models. Prefer your own key? Bring your NVIDIA API key and lift the limits.</p>
+    </div>
+    <div class="card">
+      <h3>✂️ Built-in redaction</h3>
+      <p>Black out names, emails, or secrets on the crop before anything is sent. What you cover is gone from the image — not just hidden.</p>
+    </div>
+    <div class="card">
+      <h3>🔒 Privacy-first by design</h3>
+      <p>No account database, no stored screenshots, no chat history on our side. The server keeps an anonymous counter and forgets everything else.</p>
+    </div>
+  </section>
+
+  <section class="privacy">
+    <h2>What leaves your screen — and what doesn't</h2>
+    <p>When you send a question, only the cropped image and your prompt travel to the AI provider. The relay stores nothing: no email, no history, no cookies — just an anonymous daily counter that resets itself. Sign in with Google and the server still only ever sees a one-way hash.</p>
+  </section>
+
+  <footer>
+    Open source · <a href="https://github.com/flames-09/screen-scout">Source &amp; releases</a> · <a href="https://github.com/flames-09/screen-scout/releases/latest">Download</a>
+  </footer>
+</div>
+</body>
+</html>

@@ -8,7 +8,7 @@
 [![Stars](https://img.shields.io/github/stars/flames-09/screen-scout?logo=github&color=f5c518&label=stars)](https://github.com/flames-09/screen-scout/stargazers)
 [![Issues](https://img.shields.io/github/issues/flames-09/screen-scout?logo=github&color=ff6b6b&label=open%20issues)](https://github.com/flames-09/screen-scout/issues)
 [![License](https://img.shields.io/badge/license-proprietary-98989d?logo=github)](LICENSE)
-[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?logo=windows&logoColor=white)](#install)
+[![Platform](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-live-0078d4)](#install)
 
 <br>
 
@@ -20,9 +20,13 @@
 
 </div>
 
-A Windows tray assistant for asking questions about what's on your screen: select a region, type a question, get an answer. It runs either on the free hosted tier (no key required, optional Google sign-in) or with your own NVIDIA NIM key — switchable in settings at any time.
+A tray assistant for asking questions about what's on your screen: select a region, type a question, get an answer. Works on **Windows, macOS, and Linux**. It runs either on the free hosted tier (no key required, optional Google sign-in) or with your own NVIDIA NIM key — switchable in settings at any time.
+
+▶ **[Watch the 30-second demo](https://flames-09.github.io/screen-scout/)** — that's the whole product.
 
 ## Install
+
+### Windows
 
 1. Grab the latest installer from [Releases](https://github.com/flames-09/screen-scout/releases/latest) and run the downloaded `Screen-Scout-…-setup.exe`.
 2. Press Shift+R anywhere — the assistant pops up.
@@ -34,8 +38,17 @@ A Windows tray assistant for asking questions about what's on your screen: selec
 > [!WARNING]
 > The installer is unsigned, so Windows SmartScreen may warn on first launch — choose *More info → Run anyway*.
 
-> [!NOTE]
-> On macOS? An unsigned beta (arm64 + x64 `.dmg`/`.zip`) is built on every commit — grab it from the [Actions tab](https://github.com/flames-09/screen-scout/actions?query=branch%3Amain). Right-click the app and choose Open on first launch (Gatekeeper), then grant Screen Recording under System Settings, Privacy & Security when asked. Updates: the beta checks the update feed, downloads and verifies the right DMG into Downloads, then walks you through the drag-to-Applications step (silent in-place updates need code signing).
+### macOS
+
+1. Download the `.dmg` for your Mac (arm64 = Apple Silicon, x64 = Intel) from [Releases](https://github.com/flames-09/screen-scout/releases/latest), open it, and drag Screen Scout to Applications.
+2. Right-click the app and choose **Open** on first launch (Gatekeeper — the build is unsigned).
+3. macOS asks for **Screen Recording** permission on first launch — accept it, or capture will be empty (re-enable under System Settings → Privacy & Security → Screen Recording).
+4. Press ⇧R anywhere — the assistant pops up. Updates arrive in your Downloads folder with a guided hand-off.
+
+### Linux
+
+1. Download the `.AppImage` from [Releases](https://github.com/flames-09/screen-scout/releases/latest), run `chmod +x Screen-Scout-…-linux-x86_64.AppImage`, and start it (a `.deb` is also available).
+2. Press Shift+R anywhere — the assistant pops up. Updates land in ~/Downloads; swap in the new AppImage (or upgrade the deb).
 
 ## What it does
 
@@ -130,8 +143,8 @@ The installer is unsigned. Click *More info → Run anyway*, or build it yoursel
 <details>
 <summary>Does it work on macOS or Linux?</summary>
 
-macOS: an early beta — CI builds an unsigned `.dmg`/`.zip` (arm64 + x64) on every commit (Actions tab). Right-click → Open on first launch, and grant Screen Recording in System Settings when prompted. The beta checks for updates itself and lands the verified DMG in your Downloads; the final drag-to-Applications step stays manual until the app is code-signed.
-Linux: not yet.
+macOS: yes — signed nothing, but real. Download the `.dmg` (arm64 + x64) from [Releases](https://github.com/flames-09/screen-scout/releases/latest); the app asks for Screen Recording permission on first launch and checks for updates itself (verified DMG lands in your Downloads with a guided hand-off).
+Linux: yes — an `.AppImage` (plus a `.deb`) ships in every release.
 </details>
 
 <details>
@@ -166,7 +179,7 @@ npm run e2e          # full user-journey E2E in an isolated profile: capture flo
                      # chat error/retry, settings flows, hosted mode against a
                      # local mock relay, direct-capture shortcut cold start,
                      # frosted backdrop, layout, console errors
-npm test             # unit tests (226 tests, app + relay)
+npm test             # unit tests (299 tests, app + relay)
 npm run typecheck    # strict TypeScript check, main + renderer
 npm run test:persistence  # proves the API key is remembered across real
                           # app restarts and stored encrypted on disk
@@ -319,7 +332,9 @@ tests/                   # vitest: NIM client, SSE parser, relay auth/quota/SSE,
 
 Found a bug, a shortcut conflict, or a capture edge case? [Open a bug report](https://github.com/flames-09/screen-scout/issues/new?template=bug.yml) — the Troubleshooting section above covers the most common ones first.
 
-Ideas for new models, workflows, or platform support? [Request a feature](https://github.com/flames-09/screen-scout/issues/new?template=feature_request.yml) or start a [discussion](https://github.com/flames-09/screen-scout/discussions) — feature requests and questions are both welcome there.
+Ideas for new models, workflows, or platform support? [Request a feature](https://github.com/flames-09/screen-scout/issues/new?template=feature_request.yml) or start a [discussion](https://github.com/flames-09/screen-scout/discussions) - feature requests and questions are both welcome there.
+
+Website & demo: [flames-09.github.io/screen-scout](https://flames-09.github.io/screen-scout/)
 
 ## License
 
