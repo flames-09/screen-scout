@@ -2,6 +2,7 @@ import type { AppSettings } from '@shared/types'
 import { DEFAULT_MAX_IMAGE_BYTES } from '@shared/types'
 import { HOSTED_RELAY_URL } from '@shared/hosted'
 import { acceleratorSchema, baseUrlSchema, formatZodError, modelIdSchema, saveSettingsSchema } from '@shared/schemas'
+import { acceleratorForPlatform } from '@shared/accelerator-normalize'
 
 /**
  * Storage for non-secret preferences only (model, endpoint, shortcut, etc.).
@@ -85,7 +86,7 @@ export class SettingsStore {
  * Invalid fields fall back to defaults instead of throwing, so a bad model id
  * typed by hand can never brick the app.
  */
-export function sanitizeSettings(input: Record<string, unknown>): AppSettings {
+export function sanitizeSettings(input: Record<string, unknown>, isMac = process.platform === 'darwin'): AppSettings {
   const out: AppSettings = { ...DEFAULT_SETTINGS }
   if (typeof input.model === 'string' && modelIdSchema.safeParse(input.model).success) {
     out.model = input.model.trim()
@@ -101,17 +102,19 @@ export function sanitizeSettings(input: Record<string, unknown>): AppSettings {
     if (id === '' || /^[A-Za-z0-9_-]{16,64}$/.test(id)) out.deviceId = id
   }
   if (typeof input.shortcut === 'string' && acceleratorSchema.safeParse(input.shortcut).success) {
-    out.shortcut = input.shortcut.trim()
+    out.shortcut = acceleratorForPlatform(input.shortcut.trim(), isMac)
   }
   if (typeof input.captureShortcut === 'string') {
     const value = input.captureShortcut.trim()
     // '' disables the capture shortcut; anything else must be a valid accelerator.
-    if (value === '' || acceleratorSchema.safeParse(value).success) out.captureShortcut = value
+    if (value === '') out.captureShortcut = value
+    else if (acceleratorSchema.safeParse(value).success) out.captureShortcut = acceleratorForPlatform(value, isMac)
   }
   if (typeof input.peekShortcut === 'string') {
     const peek = input.peekShortcut.trim()
     // '' disables the peek shortcut; anything else must be a valid accelerator.
-    if (peek === '' || acceleratorSchema.safeParse(peek).success) out.peekShortcut = peek
+    if (peek === '') out.peekShortcut = peek
+    else if (acceleratorSchema.safeParse(peek).success) out.peekShortcut = acceleratorForPlatform(peek, isMac)
   }
   if (typeof input.requestTimeoutSec === 'number' && Number.isFinite(input.requestTimeoutSec)) {
     out.requestTimeoutSec = Math.min(300, Math.max(10, Math.round(input.requestTimeoutSec)))

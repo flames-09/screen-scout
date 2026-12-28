@@ -41,7 +41,9 @@ mac:
   extendInfo:
     # Tray-resident app: no Dock icon, no main window at launch.
     LSUIElement: true
-    # Shown by the TCC prompt when Screen Recording permission is requested.
+    # The Screen Recording TCC dialog's text is supplied by macOS itself; no
+    # purpose string is consulted for it. Kept harmlessly for third-party
+    # tools that look for a screen-capture description.
     NSScreenCaptureDescription: "Screen Scout captures a screen region only when you start a selection, so you can ask questions about what is on screen."
 
 # Linux: AppImage is the auto-update-capable target (feed platform 'linux');

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Menu, net, safeStorage, shell, systemPreferences } from 'electron'
 import * as path from 'node:path'
 import * as os from 'node:os'
 import * as fs from 'node:fs'
@@ -31,6 +31,7 @@ import { UpdateService, type UpdatePhase } from './updates/update-service'
 import { Logger } from './logging/logger'
 import { startE2eRelay, type E2eRelayHandle } from './e2e-relay'
 import { CaptureService } from './capture/capture-service'
+import { ensureScreenRecordingPermission } from './capture/screen-permissions'
 import { captureBackdrop } from './backdrop'
 import { importClipboardImage, importImageBytes } from './images/image-import'
 import { ShortcutManager } from './shortcuts'
@@ -1214,6 +1215,22 @@ app.whenReady().then(async () => {
     applyCaptureShortcut()
     applyPeekShortcut()
     applyMacPlatformShell()
+    // macOS: fire the Screen Recording consent dialog at first launch (the
+    // first desktopCapturer call is what makes TCC show it) instead of
+    // surprising the user mid-capture. Fire-and-forget: the dialog is
+    // system-level and startup must never wait on it.
+    void ensureScreenRecordingPermission({
+      platform: process.platform,
+      getStatus: () => systemPreferences.getMediaAccessStatus('screen'),
+      warmUp: () => desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }),
+      onOutcome: (r) => {
+        if (r.action === 'blocked') {
+          logger.warn(`screen recording permission denied at launch (status=${r.status})`)
+        } else if (r.warmUpFailed) {
+          logger.warn(`screen recording permission probe failed; the prompt may not have been shown (status=${r.status})`)
+        }
+      }
+    })
     // E2E surveillance must be registered before the first window is created
     // so early load errors are captured too.
     const e2eSurveillance = E2E_TEST ? setupE2eSurveillance() : null

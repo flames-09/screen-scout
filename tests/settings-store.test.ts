@@ -81,6 +81,17 @@ describe('sanitizeSettings', () => {
     expect(s.shortcut).toBe('Shift+R')
   })
 
+  it('normalizes platform-mismatched modifiers for the running OS', () => {
+    // A mac recording stored as Super (or an old recording) becomes Command;
+    // the reverse on non-mac keeps the accelerator functional.
+    expect(sanitizeSettings({ shortcut: 'Super+Shift+R' }, true).shortcut).toBe('Command+Shift+R')
+    expect(sanitizeSettings({ shortcut: 'Command+Shift+R' }, false).shortcut).toBe('Super+Shift+R')
+    expect(sanitizeSettings({ captureShortcut: 'Cmd+C' }, true).captureShortcut).toBe('Command+C')
+    expect(sanitizeSettings({ peekShortcut: 'Meta+S' }, true).peekShortcut).toBe('Command+S')
+    // Empty string still disables.
+    expect(sanitizeSettings({ captureShortcut: '' }, true).captureShortcut).toBe('')
+  })
+
   it('falls back to defaults for invalid fields instead of throwing', () => {
     const s = sanitizeSettings({
       model: '',

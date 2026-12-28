@@ -9,6 +9,7 @@ import {
   normalizeRect
 } from './geometry'
 import { encodeCropUnderLimit, type CropImage } from './image-processing'
+import { screenPermissionAction } from './screen-permissions'
 import { createOverlayWindow } from '../windows'
 
 /**
@@ -107,14 +108,14 @@ export class CaptureService {
   private async runSelection(assistant: BrowserWindow): Promise<SelectionStartResult> {
     // 0. macOS TCC gate: without Screen Recording permission desktopCapturer
     //    silently returns empty thumbnails, which would read as "capture came
-    //    out black". 'not-determined' deliberately proceeds — the first
-    //    desktopCapturer call is what registers the app with TCC and triggers
-    //    the macOS consent prompt; gating on it would dead-end the instructions
-    //    (the app would not yet appear in the Screen Recording list). Only an
-    //    explicit denial stops here, with the fix spelled out.
+    //    out black". 'not-determined' deliberately proceeds — the app warms
+    //    up desktopCapturer at launch (screen-permissions.ts) so the consent
+    //    dialog appears there; if it's still undetermined here, capturing
+    //    again registers TCC mid-flight. Only an explicit denial stops here,
+    //    with the fix spelled out (macOS never re-prompts from the app).
     if (process.platform === 'darwin') {
       const status = systemPreferences.getMediaAccessStatus('screen')
-      if (status === 'denied' || status === 'restricted') {
+      if (screenPermissionAction(status) === 'blocked') {
         // Always re-show: in the direct-capture flow the popup is hidden, and
         // a silent no-op would leave the user with zero feedback.
         assistant.show()

@@ -13,6 +13,9 @@ import { SUGGESTED_VISION_MODELS } from '@shared/model-config'
 import { HOSTED_RELAY_URL } from '@shared/hosted'
 import { acceleratorFromEvent } from './shortcut-recorder'
 
+/** macOS uses the Command token for ⌘ and dead-keys Option combos (⌥R → '®'). */
+const isMacPlatform = navigator.platform.startsWith('Mac')
+
 type KeyState = 'none' | 'secure' | 'session'
 
 /**
@@ -392,7 +395,7 @@ export function SettingsApp(): JSX.Element {
     const onKey = (e: KeyboardEvent): void => {
       e.preventDefault()
       e.stopPropagation()
-      const result = acceleratorFromEvent(e)
+      const result = acceleratorFromEvent(e, isMacPlatform)
       if (result.ok && result.accelerator) {
         void applyShortcut(result.accelerator, recording)
       } else if (result.reason) {
