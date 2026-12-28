@@ -8,7 +8,7 @@
 [![Stars](https://img.shields.io/github/stars/flames-09/screen-scout?logo=github&color=f5c518&label=stars)](https://github.com/flames-09/screen-scout/stargazers)
 [![Issues](https://img.shields.io/github/issues/flames-09/screen-scout?logo=github&color=ff6b6b&label=open%20issues)](https://github.com/flames-09/screen-scout/issues)
 [![License](https://img.shields.io/badge/license-proprietary-98989d?logo=github)](LICENSE)
-[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?logo=windows&logoColor=white)](#install)
+[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20(beta)-blue)](#install)
 
 <br>
 
@@ -20,13 +20,17 @@
 
 </div>
 
-A Windows tray assistant for asking questions about what's on your screen: select a region, type a question, get an answer. It runs either on the free hosted tier (no key required, optional Google sign-in) or with your own NVIDIA NIM key — switchable in settings at any time.
+A desktop tray assistant for asking questions about what's on your screen: select a region, type a question, get an answer. Windows 10/11 and Linux x86_64 builds are available; macOS arm64 and x64 builds are beta. It runs either on the free hosted tier (no key required, optional Google sign-in) or with your own NVIDIA NIM key — switchable in settings at any time.
 
 ## Install
 
-1. Grab the latest installer from [Releases](https://github.com/flames-09/screen-scout/releases/latest) and run the downloaded `Screen-Scout-…-setup.exe`.
-2. Press Shift+R anywhere — the assistant pops up.
-3. On first run, choose the free hosted service (optional Google sign-in) or add your own API key.
+Download the latest [release](https://github.com/flames-09/screen-scout/releases/latest) for your platform:
+
+- **Windows 10/11:** `Screen-Scout-…-setup.exe`
+- **Linux x86_64:** `Screen-Scout-…-linux-x86_64.AppImage`
+- **macOS arm64 or x64 (beta):** the matching `Screen-Scout-…-mac-*.dmg`
+
+After installing, press Shift+R to open the assistant. On first run, choose the free hosted service (optional Google sign-in) or add your own API key.
 
 > [!TIP]
 > First thing to try: press Shift+R, select any region, and ask what's on screen. Hosted mode needs no key and no account.
@@ -35,7 +39,9 @@ A Windows tray assistant for asking questions about what's on your screen: selec
 > The installer is unsigned, so Windows SmartScreen may warn on first launch — choose *More info → Run anyway*.
 
 > [!NOTE]
-> On macOS? An unsigned beta (arm64 + x64 `.dmg`/`.zip`) is built on every commit — grab it from the [Actions tab](https://github.com/flames-09/screen-scout/actions?query=branch%3Amain). Right-click the app and choose Open on first launch (Gatekeeper), then grant Screen Recording under System Settings, Privacy & Security when asked. Updates: the beta checks the update feed, downloads and verifies the right DMG into Downloads, then walks you through the drag-to-Applications step (silent in-place updates need code signing).
+> **macOS beta:** Download the unsigned arm64 or x64 `.dmg` from [Releases](https://github.com/flames-09/screen-scout/releases/latest). On first launch, right-click the app and choose Open, then grant Screen Recording under System Settings → Privacy & Security when asked. Updates are downloaded and verified, but moving the updated app into Applications remains a manual step.
+
+> **Linux:** The published Linux build is an x86_64 AppImage; other architectures and package formats are not currently provided.
 
 ## What it does
 
@@ -128,16 +134,17 @@ The installer is unsigned. Click *More info → Run anyway*, or build it yoursel
 </details>
 
 <details>
-<summary>Does it work on macOS or Linux?</summary>
+<summary>Which platforms are supported?</summary>
 
-macOS: an early beta — CI builds an unsigned `.dmg`/`.zip` (arm64 + x64) on every commit (Actions tab). Right-click → Open on first launch, and grant Screen Recording in System Settings when prompted. The beta checks for updates itself and lands the verified DMG in your Downloads; the final drag-to-Applications step stays manual until the app is code-signed.
-Linux: not yet.
+- **Windows 10/11:** supported; download the `.exe` installer. It is unsigned, so SmartScreen may warn on first launch.
+- **Linux x86_64:** supported; download the `.AppImage` from Releases.
+- **macOS arm64 and x64:** beta; download the unsigned `.dmg` from Releases. Gatekeeper may require right-click → Open, and Screen Recording permission is needed. Applying an update requires a manual move into Applications.
 </details>
 
 <details>
 <summary>What do I need to run it?</summary>
 
-- Windows 10/11 — nothing else for hosted mode; the free tier has no key to obtain.
+- Windows 10/11, Linux x86_64 (AppImage), or macOS arm64/x64 (beta). Hosted mode needs no API key.
 - Building from source: Node.js 18+ (built and tested with Node 24).
 - BYOK mode: an NVIDIA API key from [build.nvidia.com](https://build.nvidia.com) — the free API credits work fine.
 </details>
@@ -310,7 +317,7 @@ tests/                   # vitest: NIM client, SSE parser, relay auth/quota/SSE,
 - Session-only conversation memory: closing the popup clears the chat by design (privacy).
 - Mixed-DPI/multi-monitor mapping is implemented via normalized-display coordinates and covered by unit tests, but should still be checked once on a real mixed-DPI setup.
 - Hosted mode has fair-use quotas (per device/account and account-wide) and no availability guarantee — it's a free tier, not a paid API. BYOK users keep their own NVIDIA limits.
-- macOS is a beta: CI runs typecheck, unit tests, and packaging on a real macOS runner, but the full user-journey E2E suite only runs on Windows. There is no mac auto-update yet (the update feed points at the Windows installer).
+- macOS is a beta: CI runs typecheck, unit tests, and packaging on a real macOS runner, but the full user-journey E2E suite only runs on Windows.
 </details>
 
 ---
