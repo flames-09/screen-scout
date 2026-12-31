@@ -18,6 +18,12 @@
 [![Discussions](https://img.shields.io/badge/Ask%20a%20question-5ac8fa?logo=github&logoColor=white)](https://github.com/flames-09/screen-scout/discussions)
 [![Star the repo](https://img.shields.io/badge/Star%20the%20repo-f5c518?logo=github&logoColor=white)](https://github.com/flames-09/screen-scout/stargazers)
 
+<br>
+
+<a href="https://github.com/flames-09/screen-scout/releases/download/v0.2.1/screen-scout-showcase.mp4">
+  <img src="docs/demo-thumbnail.svg" alt="Watch the 30-second demo" width="640">
+</a>
+
 </div>
 
 A tray assistant for asking questions about what's on your screen: select a region, type a question, get an answer. Works on **Windows, macOS, and Linux**. It runs either on the free hosted tier (no key required, optional Google sign-in) or with your own NVIDIA NIM key — switchable in settings at any time.
