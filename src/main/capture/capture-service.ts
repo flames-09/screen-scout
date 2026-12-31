@@ -72,7 +72,12 @@ export class CaptureService {
       void this.handleRect(event.sender.id, parsed.data)
     })
 
-    ipcMain.on('selection:cancel', () => {
+    ipcMain.on('selection:cancel', (event) => {
+      // Only an active overlay may cancel the selection — a stray first-party
+      // renderer must not be able to kill someone else's capture session.
+      const pending = this.pending
+      if (!pending || pending.settled) return
+      if (!pending.overlays.has(event.sender.id)) return
       this.finish({ status: 'cancelled' })
     })
   }

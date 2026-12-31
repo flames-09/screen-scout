@@ -1,7 +1,14 @@
 import type { AppSettings } from '@shared/types'
 import { DEFAULT_MAX_IMAGE_BYTES } from '@shared/types'
 import { HOSTED_RELAY_URL } from '@shared/hosted'
-import { acceleratorSchema, baseUrlSchema, formatZodError, modelIdSchema, saveSettingsSchema } from '@shared/schemas'
+import {
+  acceleratorSchema,
+  baseUrlSchema,
+  formatZodError,
+  MAX_IMAGE_DATA_URL_CHARS,
+  modelIdSchema,
+  saveSettingsSchema
+} from '@shared/schemas'
 import { acceleratorForPlatform } from '@shared/accelerator-normalize'
 
 /**
@@ -42,6 +49,7 @@ export interface SettingsFs {
   readFileSync(path: string): string
   writeFileSync(path: string, data: string): void
   mkdirSync(dir: string): void
+  renameSync(oldPath: string, newPath: string): void
 }
 
 export class SettingsStore {
@@ -61,7 +69,20 @@ export class SettingsStore {
       try {
         parsed = JSON.parse(this.fs.readFileSync(this.filePath))
       } catch {
-        // Corrupt settings file: fall back to defaults rather than crashing.
+        // Corrupt settings file: fall back to defaults rather than crashing,
+        // but say so — silent resets orphan the hosted quota and re-onboard.
+        console.warn(`settings file unreadable, resetting to defaults: ${this.filePath}`)
+        parsed = {}
+      }
+    } else if (this.fs.existsSync(`${this.filePath}.bak`)) {
+      // The atomic swap never leaves the main file missing, but a crash
+      // between older double-rename steps (or external interference) can.
+      // The backup holds the last known-good settings — recover instead of
+      // silently resetting (a lost deviceId orphans the hosted quota).
+      try {
+        parsed = JSON.parse(this.fs.readFileSync(`${this.filePath}.bak`))
+        console.warn(`settings file missing, recovered from backup: ${this.filePath}.bak`)
+      } catch {
         parsed = {}
       }
     }
@@ -69,13 +90,40 @@ export class SettingsStore {
     return this.cached
   }
 
-  /** Applies a partial update after validation; persists atomically enough for prefs. */
+  /** Applies a partial update after validation; persists atomically. */
   update(patch: Partial<AppSettings>): AppSettings {
     const current = this.load()
     const next = sanitizeSettings({ ...current, ...patch })
     const dir = this.filePath.slice(0, Math.max(this.filePath.lastIndexOf('\\'), this.filePath.lastIndexOf('/')))
     if (dir) this.fs.mkdirSync(dir)
-    this.fs.writeFileSync(this.filePath, JSON.stringify(next, null, 2))
+    // Write-then-rename is atomic on the same volume: a crash or power loss
+    // mid-write can never leave a half-written settings.json behind. The
+    // previous content is COPIED (never moved) to .bak first, so the backup
+    // stays valid even if the process dies right after the copy.
+    const tmpPath = `${this.filePath}.tmp`
+    const bakPath = `${this.filePath}.bak`
+    try {
+      if (this.fs.existsSync(this.filePath)) {
+        this.fs.writeFileSync(bakPath, this.fs.readFileSync(this.filePath))
+      }
+    } catch {
+      // .bak is best-effort; the atomic swap below still protects us.
+    }
+    this.fs.writeFileSync(tmpPath, JSON.stringify(next, null, 2))
+    try {
+      // A single rename: Node replaces an existing destination atomically on
+      // all platforms, so settings.json is never absent mid-swap.
+      this.fs.renameSync(tmpPath, this.filePath)
+    } catch {
+      // Rename failed (rare — e.g. AV lock): fall back to a direct write so
+      // the setting is not silently dropped.
+      this.fs.writeFileSync(this.filePath, JSON.stringify(next, null, 2))
+      try {
+        if (this.fs.existsSync(tmpPath)) this.fs.renameSync(tmpPath, tmpPath + '.orphan')
+      } catch {
+        // Nothing more we can do; the orphaned tmp file is harmless.
+      }
+    }
     this.cached = next
     return next
   }
@@ -134,7 +182,10 @@ export function sanitizeSettings(input: Record<string, unknown>, isMac = process
     input.maxImageBytes >= 256 * 1024 &&
     input.maxImageBytes <= 10 * 1024 * 1024
   ) {
-    out.maxImageBytes = Math.round(input.maxImageBytes)
+    // The chat:send schema hard-caps attachment data URLs at
+    // MAX_IMAGE_DATA_URL_CHARS — accepting a larger limit here would let users
+    // attach crops that are then rejected at send time with a raw zod error.
+    out.maxImageBytes = Math.min(Math.round(input.maxImageBytes), MAX_IMAGE_DATA_URL_CHARS)
   }
   if (typeof input.onboarded === 'boolean') out.onboarded = input.onboarded
   if (input.authMethod === 'anonymous' || input.authMethod === 'google') out.authMethod = input.authMethod

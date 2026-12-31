@@ -274,12 +274,16 @@ export function canSend(state: ChatState): boolean {
 
 /** Derives the minimal history context for the next request. */
 export function historyForContext(messages: UIMessage[]): Array<{ role: 'user' | 'assistant'; content: string }> {
-  return messages
+  const eligible = messages
     .filter((m) => !m.pending && m.kind !== 'error' && m.kind !== 'cancelled')
     .map((m) => ({
       role: m.role,
       content: m.content
     }))
+  // The chat:send schema caps history at 16 entries (8 turns); the main
+  // process trims again, but this runs FIRST, so an uncapped array would
+  // fail validation and permanently wedge the conversation past 9 turns.
+  return eligible.slice(-16)
 }
 
 const CRISIS_PATTERN =

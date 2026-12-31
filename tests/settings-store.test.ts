@@ -12,7 +12,8 @@ function tempStore(): { store: SettingsStore; dir: string; fsWrapper: SettingsFs
     existsSync: (p) => fs.existsSync(p),
     readFileSync: (p) => fs.readFileSync(p, 'utf8'),
     writeFileSync: (p, d) => fs.writeFileSync(p, d),
-    mkdirSync: (d) => fs.mkdirSync(d, { recursive: true })
+    mkdirSync: (d) => fs.mkdirSync(d, { recursive: true }),
+    renameSync: (p, d) => fs.renameSync(p, d)
   }
   return { store: new SettingsStore(fsWrapper, file), dir, fsWrapper: fsWrapper }
 }
@@ -50,7 +51,8 @@ describe('SettingsStore', () => {
         existsSync: (p) => fs.existsSync(p),
         readFileSync: (p) => fs.readFileSync(p, 'utf8'),
         writeFileSync: (p, d) => fs.writeFileSync(p, d),
-        mkdirSync: (d) => fs.mkdirSync(d, { recursive: true })
+        mkdirSync: (d) => fs.mkdirSync(d, { recursive: true }),
+        renameSync: (p, d) => fs.renameSync(p, d)
       },
       file
     )
@@ -71,6 +73,26 @@ describe('SettingsStore', () => {
     store.update({ model: 'x/y' } as never)
     const raw = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'))
     expect(Object.keys(raw).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort())
+  })
+
+  it('writes atomically — no .tmp left behind, .bak holds the previous content', () => {
+    const { store, dir } = tempStore()
+    dirs.push(dir)
+    store.update({ model: 'meta/llama-3.2-90b-vision-instruct' })
+    store.update({ model: 'x/y' } as never)
+    const file = path.join(dir, 'settings.json')
+    expect(fs.existsSync(file + '.tmp')).toBe(false)
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).model).toBe('x/y')
+    expect(fs.existsSync(file + '.bak')).toBe(true)
+    expect(JSON.parse(fs.readFileSync(file + '.bak', 'utf8')).model).toBe('meta/llama-3.2-90b-vision-instruct')
+  })
+
+  it('recovers from the .bak file when settings.json is missing', () => {
+    const { store, dir } = tempStore()
+    dirs.push(dir)
+    store.update({ model: 'meta/llama-3.2-90b-vision-instruct' })
+    fs.rmSync(path.join(dir, 'settings.json'))
+    expect(store.load().model).toBe('meta/llama-3.2-90b-vision-instruct')
   })
 })
 

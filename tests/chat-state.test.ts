@@ -351,3 +351,19 @@ describe('isCrisisDraft', () => {
     expect(isCrisisDraft('')).toBe(false)
   })
 })
+
+describe('historyForContext cap', () => {
+  it('keeps only the last 16 eligible entries so chat:send never trips the schema', () => {
+    const msgs: UIMessage[] = Array.from({ length: 20 }, (_, i) => ({
+      id: 'm' + i,
+      role: i % 2 === 0 ? ('user' as const) : ('assistant' as const),
+      kind: 'text' as const,
+      content: 'msg' + i,
+      timestamp: i
+    }))
+    const hist = historyForContext(msgs)
+    expect(hist).toHaveLength(16)
+    expect(hist[0]?.content).toBe('msg4')
+    expect(hist[15]?.content).toBe('msg19')
+  })
+})

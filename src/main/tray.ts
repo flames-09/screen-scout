@@ -4,7 +4,7 @@ import type { BrowserWindow } from 'electron'
 
 /**
  * System tray: the app's permanent, unobtrusive home.
- * Left-click toggles the assistant popup; the context menu exposes
+ * Left-click opens the assistant popup; the context menu exposes
  * Open assistant / Settings / Quit.
  */
 export function createTray(deps: {

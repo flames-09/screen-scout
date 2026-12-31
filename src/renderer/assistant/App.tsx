@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { MAX_IMAGE_DATA_URL_CHARS, IMPORT_MAX_IMAGE_BYTES } from '@shared/schemas'
+import { HOSTED_MAX_IMAGE_BYTES } from '@shared/hosted'
 import type { ChatEvent, PublicSettings, UIMessage } from '@shared/types'
 import {
   canSend,
@@ -648,7 +649,12 @@ export function AssistantApp(): JSX.Element {
         {state.attachment && redacting && (
           <RedactEditor
             attachment={state.attachment}
-            limit={Math.min(settings?.maxImageBytes ?? Number.MAX_SAFE_INTEGER, MAX_IMAGE_DATA_URL_CHARS)}
+            limit={Math.min(
+              settings?.maxImageBytes ?? Number.MAX_SAFE_INTEGER,
+              // Hosted mode rejects anything over the relay's 4 MB cap at send
+              // time — enforce it here so redaction can't walk into a dead end.
+              settings?.accessMode === 'hosted' ? HOSTED_MAX_IMAGE_BYTES : MAX_IMAGE_DATA_URL_CHARS
+            )}
             onApply={(next) => {
               dispatch({ type: 'attachment-redacted', attachment: next })
               setRedacting(false)

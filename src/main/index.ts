@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Menu, net, safeStorage, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Menu, net, safeStorage, screen, shell, systemPreferences } from 'electron'
 import * as path from 'node:path'
 import * as os from 'node:os'
 import * as fs from 'node:fs'
@@ -125,7 +125,8 @@ function bootstrap(): void {
       existsSync: (p) => fs.existsSync(p),
       readFileSync: (p) => fs.readFileSync(p, 'utf8'),
       writeFileSync: (p, data) => fs.writeFileSync(p, data),
-      mkdirSync: (d) => fs.mkdirSync(d, { recursive: true })
+      mkdirSync: (d) => fs.mkdirSync(d, { recursive: true }),
+      renameSync: (p, d) => fs.renameSync(p, d)
     },
     path.join(app.getPath('userData'), 'settings.json')
   )
@@ -677,6 +678,14 @@ function bootstrap(): void {
     }
   }
 
+  function hideSettings(): void {
+    const win = settingsWindow
+    if (!win || win.isDestroyed()) return
+    // Let the settings renderer drop its frosted backdrop from memory.
+    win.webContents.send('window:visibility', { visible: false })
+    win.hide()
+  }
+
   function openSettings(): void {
     if (!settingsWindow || settingsWindow.isDestroyed()) {
       settingsWindow = createSettingsWindow()
@@ -684,7 +693,7 @@ function bootstrap(): void {
       settingsWindow.on('close', (event) => {
         if (!quitting) {
           event.preventDefault()
-          settingsWindow?.hide()
+          hideSettings()
         }
       })
     }
@@ -693,6 +702,18 @@ function bootstrap(): void {
       win.focus()
       return
     }
+    // Self-heal stale bounds — ONLY when they landed off every connected
+    // display (monitor unplugged). Repositioning an on-screen window is not
+    // just pointless: landing it over the assistant stalls the popup's
+    // compositor (occluded-window rAF throttling).
+    const bounds = win.getBounds()
+    const onAnyDisplay = screen.getAllDisplays().some((display) => {
+      const d = display.bounds
+      const overlapX = Math.min(bounds.x + bounds.width, d.x + d.width) - Math.max(bounds.x, d.x)
+      const overlapY = Math.min(bounds.y + bounds.height, d.y + d.height) - Math.max(bounds.y, d.y)
+      return overlapX > 0 && overlapY > 0
+    })
+    if (!onAnyDisplay) placeOnPointerDisplayCorner(win, bounds)
     captureFrostThenPresent(win, 160, (w) => {
       if (!w.isDestroyed()) {
         w.show()
@@ -736,7 +757,12 @@ function bootstrap(): void {
   function startDirectCapture(): void {
     if (captureService.isActive()) return // a selection is already open
     const assistant = ensureAssistant()
-    if (chatService.isBusyFor(assistant.id)) return // don't fight an in-flight answer
+    if (chatService.isBusyFor(assistant.id)) {
+      // Don't fight an in-flight answer — but don't no-op either: bring the
+      // popup up so the user can see the answer streaming (or stop it).
+      showAssistant()
+      return
+    }
     void captureService.startSelection(assistant)
   }
 
@@ -975,9 +1001,7 @@ function bootstrap(): void {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (win === assistantWindow) hideAssistant()
     else if (win !== null && win === settingsWindow) {
-      // Let the settings renderer drop its frosted backdrop from memory.
-      win.webContents.send('window:visibility', { visible: false })
-      win.hide()
+      hideSettings()
     }
     return { ok: true }
   })
